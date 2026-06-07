@@ -5,6 +5,16 @@ import Link from "next/link";
 
 interface PostCardProps {
   post: any;
+  id: string;
+  title: string;
+  subreddit: string;
+  author: string;
+  num_comments: number;
+  created_utc: number;
+  thumbnail: string;
+  upvotes: number;
+  downvotes: number;
+  comments: any[];
 }
 
 // hydration for the post card, we need to fetch the post details on the client side because the post data is not available on the server side, we can use the post id to fetch the post details from the api route, and then we can use the post details to render the post card, we can also use the post details to render the post page when the user clicks on the post card
@@ -23,7 +33,7 @@ export function HydratedPostCard({ post }: PostCardProps) {
   return <PostCard post={postDetails ?? post} />;
 }
 
-const PostCard = ({ post }: PostCardProps) => {
+const PostCard = ({ post }: { post: any }) => {
   return (
     <Link href={"/post/" + post.id}>
       <div className="post-card">
