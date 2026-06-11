@@ -26,7 +26,7 @@ const UpVote = ({ postId }: { postId: string }) => {
   }, [postId]);
 
   const handleUpvote = () => {
-    // Toggle the upvote status
+    // Toggle thue upvote status
     const newUpvoted = !upvoted;
     setUpvoted(newUpvoted);
     setUpvoteCount((prev) => prev + (newUpvoted ? 1 : -1));

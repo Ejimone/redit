@@ -1,80 +1,112 @@
 "use client";
-// reddit post card component, used in the feed and in the subreddit page, also used in the post page for the post details, should be a link to the post page, should show the post title, the subreddit name, the author, the number of comments, the time since posted, and the post thumbnail if it exists
 import React from "react";
 import Link from "next/link";
+import {useSession} from "next-auth/react";
+import VoteButtons from "../VoteButtons";
+import {cn, formatRelativeTime} from "@/lib/utils";
+import {PostHeader} from "./PostHeader";
+import {CommentButton} from "./actions/CommentButton";
+import {ShareButton} from "./actions/ShareButton";
+import {AwardButton} from "./actions/AwardButton";
 
 interface PostCardProps {
-  post: any;
-  id: string;
-  title: string;
-  subreddit: string;
-  author: string;
-  num_comments: number;
-  created_utc: number;
-  thumbnail: string;
-  upvotes: number;
-  downvotes: number;
-  comments: any[];
+    post: any;
 }
 
-// hydration for the post card, we need to fetch the post details on the client side because the post data is not available on the server side, we can use the post id to fetch the post details from the api route, and then we can use the post details to render the post card, we can also use the post details to render the post page when the user clicks on the post card
-export function HydratedPostCard({ post }: PostCardProps) {
-  const [postDetails, setPostDetails] = React.useState(null);
 
-  React.useEffect(() => {
-    async function fetchPostDetails() {
-      const response = await fetch("/api/post/" + post.id);
-      const data = await response.json();
-      setPostDetails(data);
-    }
-    fetchPostDetails();
-  }, [post.id]);
+export function HydratedPostCard({post}: { post: any }) {
+    const [postDetails, setPostDetails] = React.useState(null);
 
-  return <PostCard post={postDetails ?? post} />;
+    React.useEffect(() => {
+        if (!post?.id) return;
+
+        async function fetchPostDetails() {
+            try {
+                const response = await fetch("/api/post/" + post.id);
+                if (response.ok) {
+                    const data = await response.json();
+                    setPostDetails(data);
+                }
+            } catch (error) {
+                console.error("Failed to fetch post details:", error);
+            }
+        }
+
+        fetchPostDetails();
+    }, [post?.id]);
+
+    return <PostCard post={postDetails ?? post}/>;
 }
 
-const PostCard = ({ post }: { post: any }) => {
-  return (
-    <Link href={"/post/" + post.id}>
-      <div className="post-card">
-        <div className="post-card-header">
-          <div className="post-card-header-left">
-            <img
-              src={post.subreddit.icon_img}
-              alt={post.subreddit.display_name}
-              className="post-card-header-icon"
+const PostCard = ({post}: PostCardProps) => {
+    const {data: session} = useSession();
+    const isAuthenticated = !!session;
+
+    if (!post) return null;
+
+    const subreddit = post.subreddit || post.community;
+    const timestamp = post.created_utc || (post.createdAt ? new Date(post.createdAt).getTime() / 1000 : 0);
+    const timeSince = formatRelativeTime(timestamp);
+
+    const title = post.title;
+    const image = post.thumbnail && post.thumbnail !== "self" && post.thumbnail !== "default"
+        ? post.thumbnail
+        : post.image?.url;
+    const numComments = post.num_comments ?? 0;
+    const score = post.score ?? (post.upvotes || 0) - (post.downvotes || 0);
+
+    return (
+        <div
+            className="group flex flex-col bg-card hover:bg-accent/5 border border-border rounded-2xl transition-all duration-200 overflow-hidden mb-4 max-w-[640px] w-full mx-auto">
+            <PostHeader
+                subreddit={{
+                    name: subreddit?.display_name || subreddit?.name || "unknown",
+                    slug: subreddit?.slug || subreddit?.display_name || subreddit?.name || "unknown",
+                    icon_img: subreddit?.icon_img
+                }}
+                timeSince={timeSince}
             />
-            <div className="post-card-header-info">
-              <div className="post-card-header-subreddit">
-                {post.subreddit.display_name}
-              </div>
-              <div className="post-card-header-author">
-                Posted by u/{post.author}
-              </div>
+
+            {/* Title */}
+            <div className="px-4 pb-2">
+                <Link href={`/post/${post.id}`}>
+                    <h2 className="text-lg font-bold leading-tight group-hover:text-primary transition-colors">
+                        {title}
+                    </h2>
+                </Link>
             </div>
-          </div>
-          <div className="post-card-header-right">
-            <div className="post-card-header-time">
-              {new Date(post.created_utc * 1000).toLocaleString()}
+
+            {/* Media/Image */}
+            {image && (
+                <div className="px-3 pb-2">
+                    <Link href={`/post/${post.id}`} className="block overflow-hidden rounded-xl bg-black/5">
+                        <img
+                            src={image}
+                            alt={title}
+                            className="w-full h-auto max-h-[512px] object-contain transition-transform duration-500 hover:scale-[1.005]"
+                        />
+                    </Link>
+                </div>
+            )}
+
+            {/* Footer */}
+            <div className="flex items-center gap-2 px-4 py-2 sm:gap-3">
+                <VoteButtons
+                    entityId={Number(post.id)}
+                    entityType="post"
+                    initialScore={score}
+                    isAuthenticated={isAuthenticated}
+                />
+
+                <CommentButton postId={post.id} count={numComments}/>
+
+                <div className="flex-1"/>
+
+                <AwardButton postId={post.id}/>
+                <ShareButton postId={post.id}/>
             </div>
-          </div>
         </div>
-        <div className="post-card-body">
-          <h2 className="post-card-title">{post.title}</h2>
-          {post.thumbnail && post.thumbnail !== "self" && (
-            <img
-              src={post.thumbnail}
-              alt={post.title}
-              className="post-card-thumbnail"
-            />
-          )}
-        </div>
-        <div className="post-card-footer">
-          <div className="post-card-comments">{post.num_comments} comments</div>
-        </div>
-      </div>
-    </Link>
-  );
+    );
 };
 
 export default PostCard;
